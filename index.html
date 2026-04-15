@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Budget Dashboard — ₦ / $</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #141a2e;
+    --panel-2: #1c2340;
+    --border: #252d4a;
+    --text: #e6ecf5;
+    --muted: #8892a8;
+    --accent: #6ee7b7;
+    --red: #f87171;
+    --green: #4ade80;
+  }
+  [data-theme="light"] {
+    --bg: #f5f7fb; --panel: #ffffff; --panel-2: #f0f3f9;
+    --border: #e1e6ef; --text: #1a1f2e; --muted: #64748b;
+    --accent: #10b981;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; transition: background 0.2s, color 0.2s; }
+  .container { max-width: 1300px; margin: 0 auto; padding: 24px 20px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -0.5px; }
+  h1 .emoji { margin-right: 6px; }
+  .top-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input, select, button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit;
+  }
+  button { cursor: pointer; transition: background 0.15s, transform 0.1s; }
+  button:hover { background: var(--border); }
+  button:active { transform: scale(0.97); }
+  button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { opacity: 0.9; }
+  button.danger { background: transparent; color: var(--red); border-color: var(--red); padding: 4px 8px; font-size: 12px; }
+  button.danger:hover { background: var(--red); color: #fff; }
+
+  .top-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .card .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .card .big { font-size: 26px; font-weight: 700; }
+  .card .sub { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .card .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .card .row b { color: var(--text); font-weight: 600; }
+  .earnings-input { width: 100%; font-size: 20px; font-weight: 700; margin-top: 6px; padding: 10px 12px; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+
+  .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .expense-form { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 14px; }
+  .expense-list { max-height: 380px; overflow-y: auto; }
+  .expense-row { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 10px; align-items: center;
+    padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .expense-row:last-child { border-bottom: none; }
+  .cat-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .expense-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .expense-desc .meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .amt-ngn { font-weight: 600; white-space: nowrap; }
+  .amt-usd { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; font-size: 14px; }
+
+  .chart-wrap { display: flex; gap: 20px; align-items: center; }
+  .chart { position: relative; }
+  .chart-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+  .chart-center .ngn { font-size: 20px; font-weight: 700; }
+  .chart-center .usd { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .legend { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .legend-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+  .legend-row .dot { width: 10px; height: 10px; border-radius: 2px; }
+  .legend-row .pct { color: var(--muted); font-size: 12px; }
+  .legend-row .amt { text-align: right; font-weight: 600; }
+
+  .rate-card { display: flex; flex-direction: column; gap: 6px; }
+  .rate-card .rate-line { display: flex; align-items: center; gap: 8px; }
+  .rate-card input { width: 90px; padding: 4px 8px; font-size: 13px; }
+  .rate-source { font-size: 11px; color: var(--muted); }
+  .warn { color: #fbbf24; font-size: 11px; }
+
+  h2 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin: 0 0 14px; }
+  svg path:hover { opacity: 0.85; cursor: pointer; }
+  .tooltip { position: absolute; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px; pointer-events: none;
+    opacity: 0; transition: opacity 0.15s; z-index: 10; }
+  .tooltip.show { opacity: 1; }
+
+  @media (max-width: 900px) {
+    .top-grid { grid-template-columns: 1fr; }
+    .main-grid { grid-template-columns: 1fr; }
+    .expense-form { grid-template-columns: 1fr 1fr; }
+    .chart-wrap { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1><span class="emoji">💰</span>Budget Dashboard</h1>
+    <div class="top-controls">
+      <input type="month" id="month-picker" />
+      <button id="export-btn">Export CSV</button>
+      <button id="theme-btn">🌙</button>
+    </div>
+  </header>
+
+  <div class="top-grid">
+    <div class="card">
+      <div class="lbl">This month's earnings</div>
+      <input type="number" id="earnings-input" class="earnings-input" placeholder="₦ 0" min="0" step="1000" />
+      <div class="sub" id="earnings-usd">$0.00</div>
+    </div>
+
+    <div class="card rate-card">
+      <div class="lbl">USD / NGN rate</div>
+      <div class="rate-line">
+        <span class="big" id="rate-display">₦0</span>
+        <span style="color: var(--muted); font-size: 14px;">per $1</span>
+      </div>
+      <div class="rate-source" id="rate-source">Loading…</div>
+      <div class="rate-line">
+        <label style="font-size: 12px; color: var(--muted);">Override:</label>
+        <input type="number" id="rate-override" step="0.01" placeholder="e.g. 1650" />
+        <button id="rate-refresh" style="padding: 4px 10px; font-size: 12px;">Refresh</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="lbl">Summary</div>
+      <div class="row"><span>Spent</span><b id="summary-spent-ngn">₦0</b></div>
+      <div class="row"><span></span><span class="amt-usd" id="summary-spent-usd">$0.00</span></div>
+      <div class="row"><span>Remaining</span><b id="summary-rem-ngn">₦0</b></div>
+      <div class="row"><span></span><span class="amt-usd" id="summary-rem-usd">$0.00</span></div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <h2>Add expense</h2>
+      <form class="expense-form" id="expense-form">
+        <input type="text" id="exp-desc" placeholder="Description" required />
+        <input type="number" id="exp-ngn" placeholder="₦ amount" min="0" step="0.01" required />
+        <select id="exp-cat" required></select>
+        <input type="date" id="exp-date" required />
+        <button type="submit" class="primary">+</button>
+      </form>
+      <h2>Expenses</h2>
+      <div class="expense-list" id="expense-list"></div>
+    </div>
+
+    <div class="card">
+      <h2>Spending by category</h2>
+      <div class="chart-wrap">
+        <div class="chart" id="chart"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const CATEGORIES = [
+  { id: "food",   name: "Food & Groceries",       color: "#f97316" },
+  { id: "trans",  name: "Transport",              color: "#3b82f6" },
+  { id: "rent",   name: "Rent & Utilities",       color: "#8b5cf6" },
+  { id: "ent",    name: "Entertainment",          color: "#ec4899" },
+  { id: "health", name: "Health",                 color: "#10b981" },
+  { id: "shop",   name: "Shopping",               color: "#eab308" },
+  { id: "edu",    name: "Education",              color: "#06b6d4" },
+  { id: "save",   name: "Savings & Investments",  color: "#22c55e" },
+  { id: "other",  name: "Other",                  color: "#94a3b8" }
+];
+const CAT_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
+const FALLBACK_RATE = 1650;
+
+const $ = id => document.getElementById(id);
+const fmtNGN = n => "₦" + Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtUSD = n => "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ymKey = d => d.toISOString().slice(0, 7);
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const state = {
+  rate: FALLBACK_RATE,
+  rateSource: "fallback",
+  rateTs: 0,
+  month: ymKey(new Date()),
+  months: {}
+};
+
+function loadState() {
+  const rate = JSON.parse(localStorage.getItem("budget.rate") || "null");
+  if (rate) { state.rate = rate.ngn; state.rateSource = rate.source; state.rateTs = rate.ts; }
+  state.months = JSON.parse(localStorage.getItem("budget.months") || "{}");
+  const theme = localStorage.getItem("budget.theme") || "dark";
+  document.documentElement.setAttribute("data-theme", theme);
+  $("theme-btn").textContent = theme === "dark" ? "🌙" : "☀️";
+}
+function saveMonths() { localStorage.setItem("budget.months", JSON.stringify(state.months)); }
+function saveRate() { localStorage.setItem("budget.rate", JSON.stringify({ ngn: state.rate, ts: state.rateTs, source: state.rateSource })); }
+function getMonth() {
+  if (!state.months[state.month]) state.months[state.month] = { earnings: 0, expenses: [] };
+  return state.months[state.month];
+}
+
+async function fetchRate(manual = false) {
+  $("rate-source").textContent = "Fetching…";
+  // Try a free public rate API (open.er-api.com); Naija Rates on X has no public JSON feed.
+  // For an X-sourced parallel rate, users can override manually via the input.
+  try {
+    const r = await fetch("https://open.er-api.com/v6/latest/USD");
+    const j = await r.json();
+    if (j && j.rates && j.rates.NGN) {
+      state.rate = j.rates.NGN;
+      state.rateSource = "open.er-api.com";
+      state.rateTs = Date.now();
+      saveRate();
+      renderRate();
+      renderAll();
+      return;
+    }
+    throw new Error("no NGN rate");
+  } catch (e) {
+    if (!manual && state.rateTs) { renderRate(); return; }
+    state.rate = state.rate || FALLBACK_RATE;
+    state.rateSource = "fallback";
+    state.rateTs = Date.now();
+    saveRate();
+    renderRate();
+  }
+}
+
+function renderRate() {
+  $("rate-display").textContent = "₦" + Number(state.rate).toLocaleString("en-NG", { maximumFractionDigits: 2 });
+  const ts = state.rateTs ? new Date(state.rateTs) : null;
+  const when = ts ? ts.toLocaleString() : "—";
+  const srcLabel = {
+    "open.er-api.com": "open.er-api.com",
+    "manual": "manual override",
+    "fallback": "⚠️ using cached rate"
+  }[state.rateSource] || state.rateSource;
+  $("rate-source").innerHTML = `${srcLabel === "⚠️ using cached rate" ? '<span class="warn">' + srcLabel + '</span>' : srcLabel} · ${when}`;
+}
+
+function renderCategories() {
+  const sel = $("exp-cat");
+  sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+}
+
+function renderMonthPicker() {
+  $("month-picker").value = state.month;
+  $("earnings-input").value = getMonth().earnings || "";
+}
+
+function renderEarnings() {
+  const m = getMonth();
+  $("earnings-usd").textContent = fmtUSD((m.earnings || 0) / state.rate);
+}
+
+function renderList() {
+  const m = getMonth();
+  const list = $("expense-list");
+  if (!m.expenses.length) {
+    list.innerHTML = '<div class="empty">No expenses yet — add one above.</div>';
+    return;
+  }
+  const sorted = [...m.expenses].sort((a, b) => b.date.localeCompare(a.date));
+  list.innerHTML = sorted.map(e => {
+    const cat = CAT_MAP[e.category] || CAT_MAP.other;
+    return `<div class="expense-row">
+      <div class="cat-dot" style="background: ${cat.color}"></div>
+      <div class="expense-desc">${escapeHtml(e.desc)}<div class="meta">${cat.name} · ${e.date}</div></div>
+      <div class="amt-ngn">${fmtNGN(e.ngn)}</div>
+      <div class="amt-usd">${fmtUSD(e.ngn / state.rate)}</div>
+      <button class="danger" data-id="${e.id}">×</button>
+    </div>`;
+  }).join("");
+  list.querySelectorAll(".danger").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.id;
+      const mm = getMonth();
+      mm.expenses = mm.expenses.filter(x => x.id !== id);
+      saveMonths(); renderAll();
+    });
+  });
+}
+
+function renderSummary() {
+  const m = getMonth();
+  const spent = m.expenses.reduce((s, e) => s + Number(e.ngn || 0), 0);
+  const rem = (m.earnings || 0) - spent;
+  $("summary-spent-ngn").textContent = fmtNGN(spent);
+  $("summary-spent-usd").textContent = fmtUSD(spent / state.rate);
+  const remEl = $("summary-rem-ngn");
+  const remUsdEl = $("summary-rem-usd");
+  remEl.textContent = fmtNGN(rem);
+  remUsdEl.textContent = fmtUSD(rem / state.rate);
+  remEl.className = rem >= 0 ? "pos" : "neg";
+  remUsdEl.className = "amt-usd " + (rem >= 0 ? "pos" : "neg");
+}
+
+function renderChart() {
+  const m = getMonth();
+  const totals = {};
+  m.expenses.forEach(e => { totals[e.category] = (totals[e.category] || 0) + Number(e.ngn); });
+  const entries = CATEGORIES.map(c => ({ cat: c, val: totals[c.id] || 0 })).filter(x => x.val > 0);
+  const total = entries.reduce((s, x) => s + x.val, 0);
+
+  const size = 220, r = 95, cx = size / 2, cy = size / 2;
+  let svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`;
+
+  if (total === 0) {
+    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#252d4a" stroke-width="40" stroke-dasharray="4 6"/>`;
+    svg += `</svg>`;
+    $("chart").innerHTML = svg + `<div class="chart-center"><div class="usd">No spending<br>this month</div></div>`;
+    $("legend").innerHTML = '<div class="empty">Add an expense to see breakdown.</div>';
+    return;
+  }
+
+  let start = -Math.PI / 2;
+  entries.forEach(({ cat, val }) => {
+    const angle = (val / total) * Math.PI * 2;
+    const end = start + angle;
+    const x1 = cx + r * Math.cos(start), y1 = cy + r * Math.sin(start);
+    const x2 = cx + r * Math.cos(end),   y2 = cy + r * Math.sin(end);
+    const large = angle > Math.PI ? 1 : 0;
+    const path = entries.length === 1
+      ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${cat.color}" data-cat="${cat.id}"/>`
+      : `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z" fill="${cat.color}" data-cat="${cat.id}" data-val="${val}" data-name="${cat.name}"/>`;
+    svg += path;
+    start = end;
+  });
+  svg += `<circle cx="${cx}" cy="${cy}" r="55" fill="var(--panel)"/>`;
+  svg += `</svg>`;
+  $("chart").innerHTML = svg + `<div class="chart-center">
+    <div class="ngn">${fmtNGN(total)}</div>
+    <div class="usd">${fmtUSD(total / state.rate)}</div>
+  </div>`;
+
+  $("legend").innerHTML = entries.map(({ cat, val }) => `
+    <div class="legend-row">
+      <div class="dot" style="background:${cat.color}"></div>
+      <div>${cat.name} <span class="pct">· ${((val / total) * 100).toFixed(1)}%</span></div>
+      <div class="amt">${fmtNGN(val)}<div class="amt-usd">${fmtUSD(val / state.rate)}</div></div>
+    </div>`).join("");
+
+  const tip = $("tooltip");
+  $("chart").querySelectorAll("path, circle[data-cat]").forEach(el => {
+    el.addEventListener("mousemove", e => {
+      const name = el.dataset.name || CAT_MAP[el.dataset.cat]?.name || "";
+      const val = Number(el.dataset.val || total);
+      tip.innerHTML = `<b>${name}</b><br>${fmtNGN(val)} · ${fmtUSD(val / state.rate)}<br>${((val / total) * 100).toFixed(1)}%`;
+      tip.style.left = (e.pageX + 12) + "px";
+      tip.style.top = (e.pageY + 12) + "px";
+      tip.classList.add("show");
+    });
+    el.addEventListener("mouseleave", () => tip.classList.remove("show"));
+  });
+}
+
+function renderAll() {
+  renderMonthPicker();
+  renderEarnings();
+  renderList();
+  renderSummary();
+  renderChart();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function exportCSV() {
+  const m = getMonth();
+  const rows = [["Date", "Description", "Category", "NGN", "USD"]];
+  m.expenses.forEach(e => {
+    rows.push([e.date, e.desc, CAT_MAP[e.category]?.name || e.category, e.ngn.toFixed(2), (e.ngn / state.rate).toFixed(2)]);
+  });
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `budget-${state.month}.csv`;
+  a.click();
+}
+
+// --- event wiring ---
+$("month-picker").addEventListener("change", e => { state.month = e.target.value; renderAll(); });
+$("earnings-input").addEventListener("input", e => {
+  getMonth().earnings = Number(e.target.value) || 0;
+  saveMonths(); renderEarnings(); renderSummary();
+});
+$("expense-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const exp = {
+    id: uid(),
+    desc: $("exp-desc").value.trim(),
+    ngn: Number($("exp-ngn").value),
+    category: $("exp-cat").value,
+    date: $("exp-date").value
+  };
+  getMonth().expenses.push(exp);
+  saveMonths();
+  e.target.reset();
+  $("exp-date").value = new Date().toISOString().slice(0, 10);
+  renderAll();
+});
+$("rate-override").addEventListener("change", e => {
+  const v = Number(e.target.value);
+  if (v > 0) {
+    state.rate = v;
+    state.rateSource = "manual";
+    state.rateTs = Date.now();
+    saveRate(); renderRate(); renderAll();
+    e.target.value = "";
+  }
+});
+$("rate-refresh").addEventListener("click", () => fetchRate(true));
+$("export-btn").addEventListener("click", exportCSV);
+$("theme-btn").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("budget.theme", next);
+  $("theme-btn").textContent = next === "dark" ? "🌙" : "☀️";
+});
+
+// --- init ---
+loadState();
+renderCategories();
+$("exp-date").value = new Date().toISOString().slice(0, 10);
+renderRate();
+renderAll();
+const oneHour = 60 * 60 * 1000;
+if (!state.rateTs || Date.now() - state.rateTs > oneHour) fetchRate();
+</script>
+</body>
+</html>
